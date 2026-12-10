@@ -59,6 +59,10 @@ export default function AdminSubmissionsPage() {
   const [rejectionReason, setRejectionReason] = useState('')
   const [showRejectModal, setShowRejectModal] = useState(false)
 
+  // Bulk selection state (pending submissions only)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [bulkApproving, setBulkApproving] = useState(false)
+
   // Edit modal state
   const [editingSubmission, setEditingSubmission] = useState<EventSubmission | null>(null)
   const [showEditModal, setShowEditModal] = useState(false)
@@ -106,7 +110,69 @@ export default function AdminSubmissionsPage() {
 
   useEffect(() => {
     fetchSubmissions()
+    setSelectedIds(new Set())
   }, [filter])
+
+  const pendingSubmissions = submissions.filter((s) => s.status === 'PENDING')
+  const allPendingSelected =
+    pendingSubmissions.length > 0 && pendingSubmissions.every((s) => selectedIds.has(s.id))
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) {
+        next.delete(id)
+      } else {
+        next.add(id)
+      }
+      return next
+    })
+  }
+
+  const toggleSelectAll = () => {
+    if (allPendingSelected) {
+      setSelectedIds(new Set())
+    } else {
+      setSelectedIds(new Set(pendingSubmissions.map((s) => s.id)))
+    }
+  }
+
+  const approveSelected = async () => {
+    const ids = pendingSubmissions.filter((s) => selectedIds.has(s.id)).map((s) => s.id)
+    if (ids.length === 0) return
+    if (
+      !confirm(
+        `Approve ${ids.length} submission${ids.length > 1 ? 's' : ''}? This will create events for each.`
+      )
+    ) {
+      return
+    }
+
+    setBulkApproving(true)
+    let failures = 0
+
+    // Process sequentially so each approval's event creation + email runs cleanly.
+    for (const id of ids) {
+      try {
+        const response = await fetch(`/api/admin/submissions/${id}/approve`, {
+          method: 'POST',
+        })
+        if (!response.ok) failures++
+      } catch (error) {
+        console.error(`Failed to approve submission ${id}:`, error)
+        failures++
+      }
+    }
+
+    setBulkApproving(false)
+    setSelectedIds(new Set())
+
+    if (failures > 0) {
+      alert(`Approved ${ids.length - failures} of ${ids.length}. ${failures} failed.`)
+    }
+
+    fetchSubmissions()
+  }
 
   const approveSubmission = async (submission: EventSubmission) => {
     const totalShowings = 1 + (submission.additionalDates?.length ?? 0)
@@ -293,6 +359,29 @@ export default function AdminSubmissionsPage() {
         ))}
       </div>
 
+      {/* Bulk actions bar (pending submissions) */}
+      {!loading && pendingSubmissions.length > 0 && (
+        <div className="flex flex-wrap items-center gap-4 mb-4 bg-white border border-stone-200 rounded-xl px-4 py-3">
+          <label className="flex items-center gap-2 text-sm font-medium text-stone-700 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={allPendingSelected}
+              onChange={toggleSelectAll}
+              className="rounded border-stone-300 text-orange-500 focus:ring-orange-500"
+            />
+            Select all pending ({pendingSubmissions.length})
+          </label>
+          <span className="text-sm text-stone-500">{selectedIds.size} selected</span>
+          <button
+            onClick={approveSelected}
+            disabled={selectedIds.size === 0 || bulkApproving}
+            className="ml-auto px-4 py-2 bg-green-500 text-white rounded-lg font-medium hover:bg-green-600 disabled:opacity-50 transition-colors"
+          >
+            {bulkApproving ? 'Approving...' : `Approve Selected (${selectedIds.size})`}
+          </button>
+        </div>
+      )}
+
       {loading ? (
         <div className="text-center py-12">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-orange-500 mx-auto"></div>
@@ -315,6 +404,17 @@ export default function AdminSubmissionsPage() {
               }`}
             >
               <div className="flex items-start gap-4 mb-4">
+                {/* Selection checkbox (pending only) */}
+                {submission.status === 'PENDING' && (
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.has(submission.id)}
+                    onChange={() => toggleSelect(submission.id)}
+                    aria-label={`Select ${decodeHtmlEntities(submission.title)}`}
+                    className="mt-1 flex-shrink-0 rounded border-stone-300 text-orange-500 focus:ring-orange-500"
+                  />
+                )}
+
                 {/* Event Image */}
                 {submission.imageUrl && (
                   <div className="flex-shrink-0">
