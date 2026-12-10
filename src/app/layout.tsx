@@ -1,19 +1,24 @@
 import type { Metadata, Viewport } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
 import localFont from "next/font/local";
 import { Analytics } from "@vercel/analytics/react";
 import "./globals.css";
 
-const plusJakartaSans = Plus_Jakarta_Sans({
+// Fonts are self-hosted: on Vercel's build machines Google Fonts serves them
+// from fonts.gstatic.com/l/font?kit=...&skey=... URLs, which Turbopack's
+// next/font/google loader can't resolve, failing the build. Each file is the
+// same latin variable-weight file Google serves for the weights we use.
+
+// Weights 400-700.
+const plusJakartaSans = localFont({
+  src: "./fonts/plus-jakarta-sans-latin.woff2",
   variable: "--font-jakarta",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: "400 700",
+  display: "swap",
+  adjustFontFallback: "Arial",
+  fallback: ["sans-serif"],
 });
 
-// Self-hosted: on Vercel's build machines Google Fonts serves Fraunces from
-// fonts.gstatic.com/l/font?kit=...&skey=... URLs, which Turbopack's
-// next/font/google loader can't resolve, failing the build. This is the same
-// latin variable-weight file Google serves for weights 500-700.
+// Weights 500-700.
 const fraunces = localFont({
   src: "./fonts/fraunces-latin.woff2",
   variable: "--font-fraunces",
