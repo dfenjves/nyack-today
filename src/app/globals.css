@@ -53,3 +53,33 @@ body {
   color: white;
   font-weight: 600;
 }
+
+/* ─── The evening sky (home page) ─────────────────────────────────────────── */
+
+@keyframes sky-twinkle {
+  0%, 100% { transform: scale(1); filter: brightness(1); }
+  50% { transform: scale(0.6); filter: brightness(0.6); }
+}
+.sky-star { animation: sky-twinkle 5s ease-in-out infinite; }
+
+@keyframes sky-now-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(212, 98, 42, 0.55); }
+  100% { box-shadow: 0 0 0 10px rgba(212, 98, 42, 0); }
+}
+.sky-now { animation: sky-now-pulse 2s ease-out infinite; }
+
+@keyframes sky-bob {
+  0%, 100% { transform: translateY(0) rotate(-1deg); }
+  50% { transform: translateY(-3px) rotate(1deg); }
+}
+.sky-boat { animation: sky-bob 4s ease-in-out infinite; }
+
+@keyframes drift-arrive {
+  from { opacity: 0; transform: translateX(-24px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.drift-arrive { animation: drift-arrive 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .sky-star, .sky-now, .sky-boat, .drift-arrive { animation: none; }
+}
