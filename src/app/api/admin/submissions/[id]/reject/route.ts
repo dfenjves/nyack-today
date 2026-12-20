@@ -12,7 +12,7 @@ export async function POST(
 ) {
   try {
     const { id } = await params
-    const data = await request.json()
+    const data = await request.json().catch(() => ({}))
 
     // Fetch submission
     const submission = await prisma.eventSubmission.findUnique({
@@ -33,15 +33,23 @@ export async function POST(
       )
     }
 
-    // Update submission status
-    const updated = await prisma.eventSubmission.update({
-      where: { id },
+    // Conditional update so a concurrent approve/reject can't both win (and
+    // the submitter can't get both an approval and a rejection email).
+    const claim = await prisma.eventSubmission.updateMany({
+      where: { id, status: 'PENDING' },
       data: {
         status: 'REJECTED',
         reviewedAt: new Date(),
-        rejectionReason: data.reason || null,
+        rejectionReason: typeof data.reason === 'string' && data.reason.trim() ? data.reason : null,
       },
     })
+    if (claim.count === 0) {
+      return NextResponse.json(
+        { error: 'Submission has already been reviewed' },
+        { status: 409 }
+      )
+    }
+    const updated = await prisma.eventSubmission.findUniqueOrThrow({ where: { id } })
 
     // Send rejection email to submitter (graceful degradation)
     try {
