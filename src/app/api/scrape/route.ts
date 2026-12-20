@@ -12,6 +12,7 @@ import {
 import type { OrchestratorResult } from '@/lib/scrapers'
 import { deletePastPendingSubmissions } from '@/lib/submissions'
 import { notifyScraperError } from '@/lib/utils/notifications'
+import { isCronOrAdminAuthorized, isScraperKeyAuthorized } from '@/lib/auth'
 
 /**
  * POST /api/scrape
@@ -37,39 +38,19 @@ import { notifyScraperError } from '@/lib/utils/notifications'
  *   `group=static` — i.e. on the first call of the daily sequence — and
  *   ignored on the generic batches that follow.
  *
- * Authentication (one of):
- * - Header x-scraper-key: API key for cron jobs
+ * Authentication (one of; fails closed when the matching secret is unset):
+ * - Header x-scraper-key: SCRAPER_API_KEY, sent by the daily GitHub workflow
  * - Header x-admin-password: Admin password for dashboard access
+ * - Header Authorization: Bearer CRON_SECRET (Vercel cron, via GET)
  */
+function isScrapeAuthorized(request: NextRequest): boolean {
+  return isScraperKeyAuthorized(request) || isCronOrAdminAuthorized(request)
+}
+
 export async function POST(request: NextRequest) {
   try {
-    // Check for API key (cron jobs)
-    const apiKey = request.headers.get('x-scraper-key')
-    const expectedKey = process.env.SCRAPER_API_KEY
-
-    // Check for admin password (dashboard)
-    const adminPassword = request.headers.get('x-admin-password')
-    const expectedAdminPassword = process.env.ADMIN_PASSWORD
-
-    // Allow if: no API key configured, OR valid API key, OR valid admin password
-    const hasValidApiKey = !expectedKey || apiKey === expectedKey
-    const hasValidAdminAuth = Boolean(expectedAdminPassword && adminPassword && adminPassword === expectedAdminPassword)
-
-    console.log('Scrape auth debug:', {
-      hasApiKey: !!apiKey,
-      hasExpectedKey: !!expectedKey,
-      hasValidApiKey,
-      hasAdminPassword: !!adminPassword,
-      adminPasswordLength: adminPassword?.length || 0,
-      hasExpectedAdminPassword: !!expectedAdminPassword,
-      hasValidAdminAuth,
-    })
-
-    if (!hasValidApiKey && !hasValidAdminAuth) {
-      return NextResponse.json(
-        { error: 'Unauthorized', debug: { hasValidApiKey, hasValidAdminAuth, hasAdminPassword: !!adminPassword } },
-        { status: 401 }
-      )
+    if (!isScrapeAuthorized(request)) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
     const { searchParams } = new URL(request.url)
@@ -202,15 +183,8 @@ function summarize(result: OrchestratorResult) {
 // GET is called by Vercel cron jobs to trigger scraping, and by the admin
 // dashboard to fetch the list of available scrapers for the filter dropdown.
 export async function GET(request: NextRequest) {
-  const cronHeader = request.headers.get('authorization')
-  const cronSecret = process.env.CRON_SECRET || process.env.SCRAPER_API_KEY
-  const adminPassword = request.headers.get('x-admin-password')
-
-  const hasValidCron = Boolean(cronSecret) && cronHeader === `Bearer ${cronSecret}`
-  const hasValidAdmin = Boolean(process.env.ADMIN_PASSWORD && adminPassword === process.env.ADMIN_PASSWORD)
-
   // A cron/authorized trigger runs the scrapers.
-  if (hasValidCron || hasValidAdmin) {
+  if (isScrapeAuthorized(request)) {
     return POST(request)
   }
 

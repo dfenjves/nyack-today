@@ -79,6 +79,9 @@ export default function HomeClient({
   const isInitialMount = useRef(true)
   const isInitialUrlSync = useRef(true)
   const pendingFallbackRef = useRef(false)
+  // Only the latest request may update state: switching filters quickly must
+  // not let a slow, older response overwrite a newer one.
+  const activeRequestRef = useRef<AbortController | null>(null)
 
   // Server can't read sessionStorage — hide banner if user previously dismissed it
   useEffect(() => {
@@ -144,18 +147,24 @@ export default function HomeClient({
   }, [buildQueryString, router])
 
   const fetchEvents = useCallback(async () => {
+    activeRequestRef.current?.abort()
+    const controller = new AbortController()
+    activeRequestRef.current = controller
+    const isStale = () => activeRequestRef.current !== controller
+
     setLoading(true)
     setError(null)
 
     try {
       const queryString = buildQueryString()
-      const response = await fetch(`/api/events?${queryString}`)
+      const response = await fetch(`/api/events?${queryString}`, { signal: controller.signal })
 
       if (!response.ok) {
         throw new Error('Failed to fetch events')
       }
 
       const data: EventsApiResponse = await response.json()
+      if (isStale()) return
       const eventsWithDates = convertEventDates(data.events)
 
       // Tonight is empty → switch to This Week tab and show fallback banner
@@ -179,12 +188,13 @@ export default function HomeClient({
 
       setEvents(eventsWithDates)
     } catch (err) {
+      if (isStale()) return
       console.error('Error fetching events:', err)
       setError('Failed to load events. Please try again.')
       setEvents([])
       setShowFallback(false)
     } finally {
-      setLoading(false)
+      if (!isStale()) setLoading(false)
     }
   }, [buildQueryString, dateFilter, customRange])
 

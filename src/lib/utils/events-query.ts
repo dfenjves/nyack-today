@@ -14,8 +14,57 @@ export interface EventQueryOptions {
   nyackOnly?: boolean
   nearbyOnly?: boolean
   marqueeOnly?: boolean
+  /** Page size; defaults to DEFAULT_EVENTS_LIMIT, capped at MAX_EVENTS_LIMIT. */
   limit?: number
   offset?: number
+}
+
+/** Page size when the caller gives none, and the most one call may ask for. */
+export const DEFAULT_EVENTS_LIMIT = 100
+export const MAX_EVENTS_LIMIT = 200
+export const MAX_EVENTS_OFFSET = 2000
+
+/** Coerce a possibly-missing/garbage limit and offset into safe integers. */
+export function normalizePaging(limit?: number, offset?: number): { limit: number; offset: number } {
+  const l = Number.isFinite(limit) ? Math.floor(limit as number) : DEFAULT_EVENTS_LIMIT
+  const o = Number.isFinite(offset) ? Math.floor(offset as number) : 0
+  return {
+    limit: Math.min(Math.max(l, 1), MAX_EVENTS_LIMIT),
+    offset: Math.min(Math.max(o, 0), MAX_EVENTS_OFFSET),
+  }
+}
+
+export interface EventsPage {
+  events: Event[]
+  hasMore: boolean
+}
+
+/**
+ * Merge one-time events with materialized recurring instances, then take one
+ * page in chronological order.
+ *
+ * `oneTimeEvents` must be the first `fetchedLimit` one-time events in the
+ * window (offset 0); if that many came back there may be more in the database,
+ * so the page reports `hasMore`. Recurring instances are always complete for
+ * the window. Slicing after the merge is what keeps recurring instances from
+ * being repeated on every page.
+ */
+export function paginateEvents(
+  oneTimeEvents: Event[],
+  recurringInstances: Event[],
+  offset: number,
+  limit: number,
+  fetchedLimit: number
+): EventsPage {
+  const merged = deduplicateEvents(
+    [...oneTimeEvents, ...recurringInstances].sort(
+      (a, b) => a.startDate.getTime() - b.startDate.getTime()
+    )
+  )
+  return {
+    events: merged.slice(offset, offset + limit),
+    hasMore: merged.length > offset + limit || oneTimeEvents.length >= fetchedLimit,
+  }
 }
 
 // Exported so /admin/pulse counts events the same way the public site shows them.
@@ -81,6 +130,11 @@ export async function getEventByStableId(stableId: string): Promise<Event | null
 }
 
 export async function queryEvents(options: EventQueryOptions = {}): Promise<Event[]> {
+  return (await queryEventsPage(options)).events
+}
+
+/** queryEvents() plus whether a further page exists, for the paginated API. */
+export async function queryEventsPage(options: EventQueryOptions = {}): Promise<EventsPage> {
   const {
     dateFilter,
     customDate,
@@ -91,9 +145,11 @@ export async function queryEvents(options: EventQueryOptions = {}): Promise<Even
     nyackOnly,
     nearbyOnly,
     marqueeOnly,
-    limit = 50,
-    offset = 0,
   } = options
+  const { limit, offset } = normalizePaging(options.limit, options.offset)
+  // Enough one-time events to fill this page even if every recurring instance
+  // sorts after them; +1 so a full page can tell there's more.
+  const fetchedLimit = offset + limit + 1
 
   const where: Record<string, unknown> = { isHidden: false }
 
@@ -118,14 +174,15 @@ export async function queryEvents(options: EventQueryOptions = {}): Promise<Even
   else if (nearbyOnly) where.isNyackProper = false
   if (marqueeOnly) where.isMarquee = true
 
-  const { startDate: _ignored, ...baseFilters } = where
+  // Recurring events get their own date condition below.
+  const baseFilters = { ...where }
+  delete baseFilters.startDate
 
   const [oneTimeEvents, recurringEvents] = await Promise.all([
     prisma.event.findMany({
       where: { ...where, isRecurring: false },
       orderBy: { startDate: 'asc' },
-      take: Math.min(limit, 100),
-      skip: offset,
+      take: fetchedLimit,
     }),
     prisma.event.findMany({
       where: {
@@ -145,9 +202,5 @@ export async function queryEvents(options: EventQueryOptions = {}): Promise<Even
     generateRecurringInstances(event, start, end)
   )
 
-  return deduplicateEvents(
-    [...oneTimeEvents, ...recurringInstances].sort(
-      (a, b) => a.startDate.getTime() - b.startDate.getTime()
-    )
-  )
+  return paginateEvents(oneTimeEvents, recurringInstances, offset, limit, fetchedLimit)
 }

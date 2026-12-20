@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { isCronOrAdminAuthorized } from '@/lib/auth'
 import { Resend } from 'resend'
 import { Event } from '@prisma/client'
 import { prisma } from '@/lib/db'
@@ -44,38 +45,22 @@ function buildWeekLabel(start: Date, end: Date): string {
   return `${fmt(start)} – ${fmt(end)}`
 }
 
-function checkAuth(request: NextRequest): boolean {
-  const adminPassword = request.headers.get('x-admin-password')
-  const cronHeader = request.headers.get('authorization')
-
-  const hasValidAdmin = Boolean(
-    process.env.ADMIN_PASSWORD && adminPassword === process.env.ADMIN_PASSWORD
-  )
-  // Vercel cron uses CRON_SECRET; DIGEST_CRON_SECRET kept for backward compat
-  const cronSecret = process.env.CRON_SECRET || process.env.DIGEST_CRON_SECRET
-  const hasValidCron =
-    Boolean(cronSecret) &&
-    cronHeader === `Bearer ${cronSecret}`
-
-  return hasValidAdmin || hasValidCron
-}
-
 // GET is called by Vercel cron jobs
 export async function GET(request: NextRequest) {
-  if (!checkAuth(request)) {
+  if (!isCronOrAdminAuthorized(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
-  return sendDigest(request)
+  return sendDigest()
 }
 
 export async function POST(request: NextRequest) {
-  if (!checkAuth(request)) {
+  if (!isCronOrAdminAuthorized(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
-  return sendDigest(request)
+  return sendDigest()
 }
 
-async function sendDigest(_request: NextRequest) {
+async function sendDigest() {
 
   const apiKey = process.env.RESEND_API_KEY
   if (!apiKey) {

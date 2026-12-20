@@ -1,8 +1,6 @@
 // Calendar integration utilities for generating Google Calendar links and ICS files
 import { Event } from '@prisma/client'
 
-const TIMEZONE = 'America/New_York'
-
 /**
  * Format a Date to YYYYMMDDTHHMMSS in UTC format for calendar systems
  */
