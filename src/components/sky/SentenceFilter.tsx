@@ -53,15 +53,16 @@ export default function SentenceFilter({ filters, onChange, night }: Props) {
 
   useEffect(() => {
     if (!open) return
-    const close = (e: MouseEvent | KeyboardEvent) => {
+    // pointerdown covers touch as well as mouse, and fires before scrolling starts.
+    const close = (e: PointerEvent | KeyboardEvent) => {
       if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) {
         setOpen(null)
       }
     }
-    document.addEventListener('mousedown', close)
+    document.addEventListener('pointerdown', close)
     document.addEventListener('keydown', close)
     return () => {
-      document.removeEventListener('mousedown', close)
+      document.removeEventListener('pointerdown', close)
       document.removeEventListener('keydown', close)
     }
   }, [open])
@@ -77,7 +78,7 @@ export default function SentenceFilter({ filters, onChange, night }: Props) {
           aria-haspopup="listbox"
           aria-expanded={open === slot}
           onClick={() => setOpen(open === slot ? null : slot)}
-          className={`font-display font-semibold underline decoration-dotted decoration-2 underline-offset-[6px] transition-colors ${
+          className={`hit-tight inline-block font-display font-semibold underline decoration-dotted decoration-2 underline-offset-[6px] transition-colors ${
             changed ? 'text-terra decoration-terra/60' : night ? 'decoration-oat/40 hover:decoration-oat' : 'decoration-ink/30 hover:decoration-ink'
           }`}
         >
@@ -86,7 +87,9 @@ export default function SentenceFilter({ filters, onChange, night }: Props) {
         {open === slot && (
           <ul
             role="listbox"
-            className="absolute left-0 top-full z-40 mt-2 max-h-72 min-w-48 overflow-auto rounded-2xl border border-sand bg-surface/95 p-1.5 text-base text-ink shadow-xl backdrop-blur"
+            // Phones: a panel docked above the week strip, so it can't run off
+            // screen. Wider screens: a menu anchored under the word.
+            className="fixed inset-x-3 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-40 max-h-[55vh] overflow-auto overscroll-contain rounded-2xl border border-sand bg-surface p-1.5 font-sans text-base font-normal text-ink shadow-2xl sm:absolute sm:inset-x-auto sm:bottom-auto sm:left-0 sm:top-full sm:mt-2 sm:max-h-72 sm:min-w-48"
           >
             {options.map((o) => (
               <li key={String(o.value)}>
@@ -98,7 +101,7 @@ export default function SentenceFilter({ filters, onChange, night }: Props) {
                     onChange({ ...filters, [slot]: o.value })
                     setOpen(null)
                   }}
-                  className={`w-full rounded-xl px-3 py-2 text-left hover:bg-oat ${
+                  className={`min-h-11 w-full rounded-xl px-3 py-2.5 text-left hover:bg-oat active:bg-sand ${
                     o.value === filters[slot] ? 'font-semibold text-terra' : ''
                   }`}
                 >
@@ -113,7 +116,7 @@ export default function SentenceFilter({ filters, onChange, night }: Props) {
   }
 
   return (
-    <p ref={ref} className="text-lg leading-relaxed sm:text-xl">
+    <p ref={ref} className="text-lg leading-[2.5] sm:text-xl sm:leading-relaxed">
       Show me {word('category')} {word('price')}, {word('audience')}, {word('place')}.
     </p>
   )

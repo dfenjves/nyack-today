@@ -1,4 +1,4 @@
-import { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import type { Event } from '@prisma/client'
 import SkyHome from '@/components/sky/SkyHome'
 import { queryEvents } from '@/lib/utils/events-query'
@@ -8,6 +8,16 @@ import { addDays, dayKey } from '@/lib/sky/time'
 import type { WireSkyEvent } from '@/lib/sky/types'
 
 export const dynamic = 'force-dynamic'
+
+// Draw under the notch and home indicator; the sky handles the safe areas
+// itself (.safe-x, env(safe-area-inset-bottom) on the week strip). The theme
+// color starts at night and is updated to match the sky on the client.
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: '#1c1b33',
+}
 
 export const metadata: Metadata = {
   alternates: {

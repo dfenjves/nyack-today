@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { Category } from '@prisma/client'
 import SubscribeSection from '@/components/SubscribeSection'
@@ -98,9 +98,46 @@ export default function SkyHome({ events: wire, weekKeys, initialDay, initialFil
   const headerColor = top?.colorTop ?? skyColor(10)
   const lastColor = layout.rows.at(-1)?.colorBottom ?? headerColor
 
+  // The browser chrome (status bar / address bar tint) and the overscroll
+  // area above the page take the color of the sky at the top.
+  useEffect(() => {
+    const meta = document.querySelector('meta[name="theme-color"]')
+    const previousTheme = meta?.getAttribute('content')
+    meta?.setAttribute('content', headerColor)
+    document.documentElement.style.backgroundColor = headerColor
+    return () => {
+      if (meta && previousTheme) meta.setAttribute('content', previousTheme)
+      document.documentElement.style.backgroundColor = ''
+    }
+  }, [headerColor])
+
+  // Which way the sky slides in when the day changes.
+  const [direction, setDirection] = useState<'next' | 'prev' | null>(null)
+
   const selectDay = (key: string) => {
+    if (key === day) return
+    setDirection(weekKeys.indexOf(key) > weekKeys.indexOf(day) ? 'next' : 'prev')
     setDay(key)
     window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  // Swipe sideways anywhere on the sky to move between days.
+  const touchStart = useRef<{ x: number; y: number; t: number } | null>(null)
+  const onTouchStart = (e: React.TouchEvent) => {
+    const t = e.touches[0]
+    touchStart.current = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, t: Date.now() } : null
+  }
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const start = touchStart.current
+    touchStart.current = null
+    if (!start) return
+    const t = e.changedTouches[0]
+    const dx = t.clientX - start.x
+    const dy = t.clientY - start.y
+    // A deliberate, quick, mostly-horizontal flick; vertical scrolling wins ties.
+    if (Math.abs(dx) < 60 || Math.abs(dx) < 2 * Math.abs(dy) || Date.now() - start.t > 700) return
+    const next = weekKeys[weekKeys.indexOf(day) + (dx < 0 ? 1 : -1)]
+    if (next) selectDay(next)
   }
 
   const remember = (e: SkyEvent) => {
@@ -131,19 +168,19 @@ export default function SkyHome({ events: wire, weekKeys, initialDay, initialFil
   const nothingMatches = ahead.length === 0 && (!isDefaultFilters(filters) || onlyNew)
 
   return (
-    <div className="min-h-screen" style={{ background: headerColor }}>
+    <div className="sky-page min-h-screen" style={{ background: headerColor }} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       <header
-        className={`px-5 pb-6 pt-5 transition-colors duration-700 ${headerNight ? 'text-oat' : 'text-ink'}`}
+        className={`safe-x pb-6 pt-[max(1.25rem,env(safe-area-inset-top))] transition-colors duration-700 ${headerNight ? 'text-oat' : 'text-ink'}`}
         style={{ background: headerColor }}
       >
         <div className="mx-auto max-w-2xl">
           <nav className="mb-8 flex items-center justify-between text-sm">
-            <Link href="/" className="font-display text-xl font-semibold tracking-tight">
+            <Link href="/" className="hit font-display text-xl font-semibold tracking-tight">
               Nyack<span className="text-terra">.</span>
             </Link>
-            <div className={`flex gap-4 ${headerNight ? 'text-oat/70' : 'text-ink/60'}`}>
-              <Link href="/activities" className="hover:underline">Anytime</Link>
-              <Link href="/submit" className="hover:underline">Add an event</Link>
+            <div className={`flex gap-5 ${headerNight ? 'text-oat/70' : 'text-ink/60'}`}>
+              <Link href="/activities" className="hit hover:underline">Anytime</Link>
+              <Link href="/submit" className="hit hover:underline">Add an event</Link>
             </div>
           </nav>
 
@@ -155,7 +192,7 @@ export default function SkyHome({ events: wire, weekKeys, initialDay, initialFil
               <button
                 type="button"
                 onClick={() => setOnlyNew(false)}
-                className="mt-2 rounded-full bg-harvest/90 px-3 py-1 text-xs font-semibold text-ink"
+                className="mt-3 rounded-full bg-harvest/90 px-4 py-2 text-xs font-semibold text-ink"
               >
                 Only new listings · show all ✕
               </button>
@@ -165,7 +202,7 @@ export default function SkyHome({ events: wire, weekKeys, initialDay, initialFil
                 Nothing this week matches that sentence.{' '}
                 <button
                   type="button"
-                  className="font-semibold text-terra underline underline-offset-4"
+                  className="hit font-semibold text-terra underline underline-offset-4"
                   onClick={() => {
                     setFilters(DEFAULT_FILTERS)
                     setOnlyNew(false)
@@ -179,13 +216,17 @@ export default function SkyHome({ events: wire, weekKeys, initialDay, initialFil
         </div>
       </header>
 
-      <main id="events-section">
+      <main
+        id="events-section"
+        key={day}
+        className={direction === 'next' ? 'sky-enter-next' : direction === 'prev' ? 'sky-enter-prev' : undefined}
+      >
         <Sky layout={layout} moon={moon} now={now} isNewEvent={isNew} glowNew={onlyNew} onVisit={remember} />
       </main>
 
       <footer
         id="subscribe-section"
-        className="px-5 pb-32 pt-16 text-ink"
+        className="safe-x pb-48 pt-16 text-ink"
         style={{
           background: `linear-gradient(to bottom, ${lastColor}, ${skyColor(-14)} 18%, ${skyColor(-5)} 38%, ${skyColor(2)} 55%, ${skyColor(25)} 80%)`,
         }}
@@ -193,12 +234,15 @@ export default function SkyHome({ events: wire, weekKeys, initialDay, initialFil
         <div className="mx-auto max-w-2xl">
           <p className="mb-6 font-display text-2xl font-semibold text-oat/90">And then it&apos;s morning.</p>
           <SubscribeSection />
-          <p className="mt-6 text-sm text-ink/60">
-            Missing something?{' '}
-            <Link href="/submit" className="font-semibold text-terra underline underline-offset-4">Add it to the sky</Link>
-            {' · '}
-            <Link href="/activities" className="underline underline-offset-4">Things to do anytime</Link>
-          </p>
+          <p className="mt-6 text-sm text-ink/60">Missing something?</p>
+          <div className="flex flex-wrap gap-x-6 text-sm">
+            <Link href="/submit" className="inline-flex min-h-11 items-center font-semibold text-terra underline underline-offset-4">
+              Add it to the sky
+            </Link>
+            <Link href="/activities" className="inline-flex min-h-11 items-center text-ink/70 underline underline-offset-4">
+              Things to do anytime
+            </Link>
+          </div>
         </div>
       </footer>
 
@@ -211,18 +255,18 @@ export default function SkyHome({ events: wire, weekKeys, initialDay, initialFil
         onGo={() => pick && remember(pick.event)}
       />
 
+      {/* Drift floats in the hour-label margin on phones, beside the column on wider screens. */}
+      <button
+        type="button"
+        onClick={castOff}
+        aria-label="Drift: show me something I wouldn't have picked"
+        className="sky-boat fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom))] left-[max(0.5rem,env(safe-area-inset-left))] z-30 flex h-14 w-14 flex-col items-center justify-center gap-0.5 rounded-2xl border border-harvest/50 bg-[#1c1b33]/90 text-[9px] font-semibold uppercase tracking-[0.12em] text-harvest shadow-lg shadow-black/30 backdrop-blur active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-harvest min-[52rem]:left-auto min-[52rem]:right-[calc(50%-25.5rem)]"
+      >
+        <PaperBoat className="h-4 w-7" />
+        Drift
+      </button>
+
       <WeekOfSkies
-        extra={
-          <button
-            type="button"
-            onClick={castOff}
-            aria-label="Drift: show me something I wouldn't have picked"
-            className="flex h-16 w-full flex-col items-center justify-center gap-1 rounded-xl border border-harvest/40 bg-harvest/10 text-[10px] font-semibold uppercase tracking-[0.12em] text-harvest hover:bg-harvest/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-harvest"
-          >
-            <PaperBoat className="sky-boat h-4 w-7" />
-            Drift
-          </button>
-        }
         days={weekKeys} today={today} selected={day} counts={counts} onSelect={selectDay} />
     </div>
   )

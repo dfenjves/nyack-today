@@ -29,7 +29,7 @@ export default function Sky({ layout, moon, now, isNewEvent, glowNew, onVisit }:
       {underway.length > 0 && (
         <section
           aria-label="Happening now"
-          className="px-4 pb-4 pt-1"
+          className="safe-x pb-4 pt-1"
           style={{ background: rows[0]?.colorTop }}
         >
           <div className="mx-auto max-w-2xl">
@@ -52,7 +52,7 @@ export default function Sky({ layout, moon, now, isNewEvent, glowNew, onVisit }:
           return (
             <li
               key={row.hour}
-              className={`relative overflow-hidden px-4 ${row.events.length ? 'py-3' : 'py-0'} ${ink}`}
+              className={`safe-x relative overflow-hidden ${row.events.length ? 'py-3' : 'py-0'} ${ink}`}
               style={{
                 background: `linear-gradient(to bottom, ${row.colorTop}, ${row.colorBottom})`,
                 minHeight: row.events.length ? undefined : row.moon ? 96 : 44,
@@ -68,7 +68,7 @@ export default function Sky({ layout, moon, now, isNewEvent, glowNew, onVisit }:
                     top: `${s.y}%`,
                     width: s.size,
                     height: s.size,
-                    opacity: s.opacity,
+                    ['--star-opacity' as string]: s.opacity,
                     animationDelay: `${(s.x * 37) % 5}s`,
                   }}
                 />
@@ -118,7 +118,7 @@ export default function Sky({ layout, moon, now, isNewEvent, glowNew, onVisit }:
                 )}
 
                 <div className="relative z-[1] flex gap-3">
-                  <span className={`w-11 shrink-0 pt-3 text-right text-[11px] tabular-nums tracking-wide ${soft}`}>
+                  <span className={`w-11 shrink-0 whitespace-nowrap pt-3 text-right text-[11px] tabular-nums tracking-wide ${soft}`}>
                     {hourLabel(row.hour)}
                   </span>
                   <div className={`flex-1 space-y-2 ${row.moon && row.events.length ? 'pr-20' : ''}`}>

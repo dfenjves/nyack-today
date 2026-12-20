@@ -16,15 +16,15 @@ interface Props {
 /** One event, hung in the sky at its hour. */
 export default function SkyEventCard({ event, night, isNew, glow, onVisit }: Props) {
   const surface = night
-    ? 'bg-white/[0.08] border-white/15 text-oat hover:bg-white/[0.14]'
-    : 'bg-white/55 border-white/70 text-ink hover:bg-white/75'
+    ? 'bg-white/[0.09] border-white/15 text-oat hover:bg-white/[0.14] active:bg-white/[0.16]'
+    : 'bg-white/60 border-white/70 text-ink hover:bg-white/75 active:bg-white/80'
   const quiet = night ? 'text-oat/65' : 'text-ink/60'
 
   return (
     <Link
       href={`/events/${event.id}`}
       onClick={() => onVisit(event)}
-      className={`group block rounded-2xl border px-4 py-3 backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-terra ${surface} ${
+      className={`group block rounded-2xl border px-4 py-3 transition-[transform,background-color] duration-200 hover:-translate-y-0.5 active:scale-[0.985] focus:outline-none focus-visible:ring-2 focus-visible:ring-terra ${surface} ${
         glow ? 'ring-2 ring-harvest/80 shadow-[0_0_24px_rgba(200,151,58,0.45)]' : ''
       }`}
     >

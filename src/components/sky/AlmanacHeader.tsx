@@ -19,14 +19,14 @@ export default function AlmanacHeader({ almanac, night, onNote }: Props) {
         {almanac.body}
       </p>
       {almanac.notes.length > 0 && (
-        <ul className="mt-4 flex flex-col gap-1.5">
+        <ul className="mt-3 flex flex-col">
           {almanac.notes.map((note) => (
             <li key={note.text}>
               {note.action ? (
                 <button
                   type="button"
                   onClick={() => onNote(note.action!)}
-                  className={`group inline-flex items-baseline gap-2 text-left text-sm ${night ? 'text-oat/75 hover:text-oat' : 'text-ink/65 hover:text-ink'}`}
+                  className={`group inline-flex min-h-11 items-center gap-2 py-1 text-left text-sm ${night ? 'text-oat/75 hover:text-oat' : 'text-ink/65 hover:text-ink'}`}
                 >
                   <span aria-hidden="true" className="text-terra">→</span>
                   <span className="underline decoration-transparent underline-offset-4 transition-colors group-hover:decoration-current">
@@ -34,7 +34,7 @@ export default function AlmanacHeader({ almanac, night, onNote }: Props) {
                   </span>
                 </button>
               ) : (
-                <span className="text-sm">{note.text}</span>
+                <span className="inline-flex min-h-11 items-center text-sm">{note.text}</span>
               )}
             </li>
           ))}
