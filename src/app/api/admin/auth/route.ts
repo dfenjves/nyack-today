@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { isAdminPassword } from '@/lib/auth'
 
 /**
  * POST /api/admin/auth
@@ -17,7 +18,7 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    if (password === adminPassword) {
+    if (typeof password === 'string' && isAdminPassword(password)) {
       return NextResponse.json({ success: true })
     }
 
