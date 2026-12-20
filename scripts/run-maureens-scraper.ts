@@ -1,4 +1,3 @@
-import { maureensJazzCellarScraper } from '../src/lib/scrapers/maureensjazzcellar'
 import { runScraper } from '../src/lib/scrapers'
 
 async function main() {

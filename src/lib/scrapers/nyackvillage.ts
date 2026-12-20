@@ -42,7 +42,7 @@ export const nyackVillageScraper: Scraper = {
         }
 
         const xml = await response.text()
-        const feedEvents = parseRssFeed(xml, feed.name)
+        const feedEvents = parseRssFeed(xml)
         events.push(...feedEvents)
       } catch (error) {
         const message = error instanceof Error ? error.message : 'Unknown error'
@@ -71,13 +71,13 @@ export const nyackVillageScraper: Scraper = {
 /**
  * Parse RSS feed XML and extract events
  */
-function parseRssFeed(xml: string, feedName: string): ScrapedEvent[] {
+function parseRssFeed(xml: string): ScrapedEvent[] {
   const events: ScrapedEvent[] = []
   const $ = cheerio.load(xml, { xmlMode: true })
 
   $('item').each((_, item) => {
     const $item = $(item)
-    const event = parseRssItem($item, feedName)
+    const event = parseRssItem($item)
     if (event) {
       events.push(event)
     }
@@ -90,8 +90,7 @@ function parseRssFeed(xml: string, feedName: string): ScrapedEvent[] {
  * Parse a single RSS item into a ScrapedEvent
  */
 function parseRssItem(
-  $item: ReturnType<cheerio.CheerioAPI>,
-  feedName: string
+  $item: ReturnType<cheerio.CheerioAPI>
 ): ScrapedEvent | null {
   try {
     // Extract title

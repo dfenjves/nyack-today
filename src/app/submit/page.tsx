@@ -1,7 +1,6 @@
 'use client'
 
 import { useState, useRef } from 'react'
-import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Category } from '@prisma/client'
 import { categoryLabels } from '@/lib/utils/categories'
@@ -9,7 +8,6 @@ import Header from '@/components/Header'
 import BottomNav from '@/components/BottomNav'
 
 export default function SubmitEventPage() {
-  const router = useRouter()
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)

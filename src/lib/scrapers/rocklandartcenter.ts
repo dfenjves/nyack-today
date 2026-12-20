@@ -82,7 +82,7 @@ function extractEventUrls(html: string): string[] {
 /**
  * Extract event details from an individual event page
  */
-function extractEventDetails(html: string, url: string): {
+function extractEventDetails(html: string): {
   title: string
   description: string | null
   dateText: string | null
@@ -170,7 +170,7 @@ export const rocklandArtCenterScraper: Scraper = {
           }
 
           const eventHtml = await eventResponse.text()
-          const details = extractEventDetails(eventHtml, url)
+          const details = extractEventDetails(eventHtml)
 
           if (!details) {
             console.log(`[${SOURCE_NAME}] Could not extract details from ${url}`)
