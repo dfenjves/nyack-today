@@ -1,4 +1,5 @@
 import { Metadata } from 'next'
+import { skyMoment } from '@/lib/sky/moment'
 import { notFound } from 'next/navigation'
 import Header from '@/components/Header'
 import BottomNav from '@/components/BottomNav'
@@ -89,6 +90,8 @@ export default async function EventPage({ params }: EventPageProps) {
   const categoryColor = getCategoryColor(event.category)
   const hasExternalLink = isExternalLink(event.sourceUrl)
 
+  const moment = skyMoment(startDate)
+
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'Event',
@@ -121,7 +124,13 @@ export default async function EventPage({ params }: EventPageProps) {
 
         <BackToEventsLink />
 
-        <article className="bg-surface border border-sand rounded-2xl">
+        <article className="bg-surface border border-sand rounded-2xl overflow-hidden">
+          <div
+            className={`px-6 py-3 text-sm italic font-display ${moment.night ? 'text-oat/90' : 'text-ink/75'}`}
+            style={{ background: moment.gradient }}
+          >
+            {moment.phrase}
+          </div>
           {event.imageUrl ? (
             <div className="w-full bg-oat">
               <img
@@ -131,7 +140,7 @@ export default async function EventPage({ params }: EventPageProps) {
               />
             </div>
           ) : (
-            <div className={`w-full aspect-video rounded-t-2xl overflow-hidden flex items-center justify-center ${categoryGradients[event.category]}`}>
+            <div className={`w-full aspect-video overflow-hidden flex items-center justify-center ${categoryGradients[event.category]}`}>
               {categoryLucideIcons[event.category]}
             </div>
           )}
