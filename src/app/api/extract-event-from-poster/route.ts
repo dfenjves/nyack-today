@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import OpenAI from 'openai'
 
-const POSTER_SYSTEM_PROMPT = `You are an event details extractor. You will be given an image of an event poster and must extract structured event information from it.
+// Built per request: a module-level constant would freeze "today" at cold start
+// and go stale on long-lived warm instances.
+const posterSystemPrompt = (today: string) => `You are an event details extractor. You will be given an image of an event poster and must extract structured event information from it.
 
 Extract all visible event details and return ONLY valid JSON (no markdown, no explanations).
 
@@ -27,7 +29,7 @@ Extract all visible event details and return ONLY valid JSON (no markdown, no ex
 }
 
 **Rules:**
-- Today's date is ${new Date().toISOString().split('T')[0]}. If a date is shown without a year, infer the most logical upcoming year.
+- Today's date is ${today}. If a date is shown without a year, infer the most logical upcoming year.
 - "showings" MUST be an array with at least one entry. If the poster has multiple dates/times (e.g. "May 7 @ 7pm, May 8 @ 7pm, May 9 @ 1pm & 7pm"), list every individual showing as a separate object. A line like "May 9 @ 1pm & 7pm" produces TWO entries (same date, different times).
 - Return ALL fields, using null for anything not found on the poster.
 - For category, make your best guess based on the event type.
@@ -83,7 +85,10 @@ export async function POST(request: NextRequest) {
       messages: [
         {
           role: 'system',
-          content: POSTER_SYSTEM_PROMPT,
+          content: posterSystemPrompt(
+            // en-CA formats as YYYY-MM-DD; Eastern so late-evening uploads get the right day.
+            new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' })
+          ),
         },
         {
           role: 'user',

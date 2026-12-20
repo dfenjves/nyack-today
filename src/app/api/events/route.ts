@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { Category } from '@prisma/client'
 import { DateFilter } from '@/lib/utils/dates'
-import { queryEvents } from '@/lib/utils/events-query'
+import { queryEventsPage, normalizePaging } from '@/lib/utils/events-query'
 
 /**
  * GET /api/events
@@ -15,9 +15,19 @@ import { queryEvents } from '@/lib/utils/events-query'
  * - familyFriendly: 'true' to show only family-friendly events
  * - nyackOnly: 'true' to show only Nyack-proper events
  * - nearbyOnly: 'true' to show only nearby (non-Nyack) events
- * - limit: Max number of events (default 50)
+ * - limit: Max number of events (default 100, max 200)
  * - offset: Pagination offset (default 0)
+ *
+ * Pages are cut after one-time events and recurring occurrences are merged, so
+ * paging with offset never repeats an event and `hasMore` is accurate.
  */
+/** A Date from a query param, or null when it's missing or unparseable. */
+function parseDateParam(value: string | null): Date | null {
+  if (!value) return null
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? null : date
+}
+
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
@@ -29,15 +39,17 @@ export async function GET(request: NextRequest) {
     const nyackOnly = searchParams.get('nyackOnly') === 'true'
     const nearbyOnly = searchParams.get('nearbyOnly') === 'true'
     const marqueeOnly = searchParams.get('marquee') === 'true'
-    const limit = parseInt(searchParams.get('limit') || '50', 10)
-    const offset = parseInt(searchParams.get('offset') || '0', 10)
+    const { limit, offset } = normalizePaging(
+      searchParams.has('limit') ? Number(searchParams.get('limit')) : undefined,
+      searchParams.has('offset') ? Number(searchParams.get('offset')) : undefined
+    )
 
     const customStartParam = searchParams.get('customStart')
     const customEndParam = searchParams.get('customEnd')
-    const customDate = dateFilter === 'custom' && customStartParam ? new Date(customStartParam) : null
-    const customEndDate = dateFilter === 'custom' && customEndParam ? new Date(customEndParam) : null
+    const customDate = dateFilter === 'custom' ? parseDateParam(customStartParam) : null
+    const customEndDate = dateFilter === 'custom' ? parseDateParam(customEndParam) : null
 
-    const events = await queryEvents({
+    const { events, hasMore } = await queryEventsPage({
       dateFilter,
       customDate,
       customEndDate,
@@ -57,7 +69,7 @@ export async function GET(request: NextRequest) {
         total: offset + events.length,
         limit,
         offset,
-        hasMore: events.length === limit,
+        hasMore,
       },
     })
 
@@ -67,11 +79,6 @@ export async function GET(request: NextRequest) {
     return response
   } catch (error) {
     console.error('Events API error:', error)
-    const message = error instanceof Error ? error.message : 'Unknown error'
-
-    return NextResponse.json(
-      { error: 'Failed to fetch events', message },
-      { status: 500 }
-    )
+    return NextResponse.json({ error: 'Failed to fetch events' }, { status: 500 })
   }
 }
