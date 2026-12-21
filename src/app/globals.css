@@ -53,3 +53,72 @@ body {
   color: white;
   font-weight: 600;
 }
+
+/* ─── The evening sky (home page) ─────────────────────────────────────────── */
+
+/* Opacity only, so the compositor runs it without repainting while scrolling. */
+@keyframes sky-twinkle {
+  0%, 100% { opacity: var(--star-opacity, 0.8); }
+  50% { opacity: calc(var(--star-opacity, 0.8) * 0.35); }
+}
+.sky-star { animation: sky-twinkle 5s ease-in-out infinite; }
+
+/* Respect the notch and rounded corners (the home page uses viewport-fit=cover). */
+.safe-x {
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+
+/* A bigger touch target than the visible text, without changing layout. */
+.hit {
+  position: relative;
+}
+.hit::after {
+  content: '';
+  position: absolute;
+  inset: -12px -6px;
+}
+/* For words inside wrapping prose: as wide as the word plus a hair and as tall
+   as its line box (make it inline-block, with a ~44px line-height), so the
+   next line never shares its touch area. */
+.hit-tight {
+  position: relative;
+}
+.hit-tight::after {
+  content: '';
+  position: absolute;
+  inset: 0 -3px;
+}
+
+.sky-page { -webkit-tap-highlight-color: transparent; }
+
+@keyframes sky-now-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(212, 98, 42, 0.55); }
+  100% { box-shadow: 0 0 0 10px rgba(212, 98, 42, 0); }
+}
+.sky-now { animation: sky-now-pulse 2s ease-out infinite; }
+
+@keyframes sky-bob {
+  0%, 100% { transform: translateY(0) rotate(-1deg); }
+  50% { transform: translateY(-3px) rotate(1deg); }
+}
+/* Bobs a few times to catch the eye, then rests: a control should not keep moving. */
+.sky-boat { animation: sky-bob 4s ease-in-out 3; }
+
+@keyframes drift-arrive {
+  from { opacity: 0; transform: translateX(-24px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.drift-arrive { animation: drift-arrive 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .sky-star, .sky-now, .sky-boat, .drift-arrive { animation: none; }
+}
+
+@keyframes sky-enter-next { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes sky-enter-prev { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+.sky-enter-next { animation: sky-enter-next 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.sky-enter-prev { animation: sky-enter-prev 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@media (prefers-reduced-motion: reduce) {
+  .sky-enter-next, .sky-enter-prev { animation: none; }
+}

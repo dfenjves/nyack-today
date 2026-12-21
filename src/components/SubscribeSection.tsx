@@ -58,12 +58,12 @@ export default function SubscribeSection() {
               placeholder="you@example.com"
               required
               disabled={status === 'loading'}
-              className="flex-1 rounded-xl border border-forest/50 bg-forest/30 px-3 py-2 text-sm text-oat placeholder-sage/60 focus:outline-none focus:border-terra disabled:opacity-50"
+              className="min-h-11 flex-1 rounded-xl border border-forest/50 bg-forest/30 px-3 py-2 text-base sm:text-sm text-oat placeholder-sage/60 focus:outline-none focus:border-terra disabled:opacity-50"
             />
             <button
               type="submit"
               disabled={status === 'loading'}
-              className="bg-terra hover:bg-terra/90 text-cream px-5 py-2 rounded-xl text-sm font-medium transition-colors disabled:opacity-50 whitespace-nowrap"
+              className="min-h-11 bg-terra hover:bg-terra/90 text-cream px-5 py-2 rounded-xl text-sm font-medium transition-colors disabled:opacity-50 whitespace-nowrap"
             >
               {status === 'loading' ? 'Subscribing...' : 'Subscribe'}
             </button>
