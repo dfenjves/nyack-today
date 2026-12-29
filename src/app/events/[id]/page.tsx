@@ -1,4 +1,5 @@
 import { Metadata } from 'next'
+import { serializeJsonLd } from '@/lib/utils/json-ld'
 import { notFound } from 'next/navigation'
 import Header from '@/components/Header'
 import BottomNav from '@/components/BottomNav'
@@ -115,8 +116,7 @@ export default async function EventPage({ params }: EventPageProps) {
       <main className="max-w-2xl mx-auto px-4 py-6">
         <script
           type="application/ld+json"
-          // eslint-disable-next-line react/no-danger
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+          dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
         />
 
         <BackToEventsLink />

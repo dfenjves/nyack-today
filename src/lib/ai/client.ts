@@ -659,7 +659,7 @@ async function runDiscordExtraction(
           fallbackConfig
         );
       }
-    } catch (fallbackError) {
+    } catch {
       // Both providers failed, throw original error
       throw primaryError;
     }

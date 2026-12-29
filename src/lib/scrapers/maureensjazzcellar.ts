@@ -2,7 +2,6 @@ import { Category } from '@prisma/client'
 import { Scraper, ScraperResult, ScrapedEvent } from './types'
 import {
   fetchWithTimeout,
-  parsePrice,
   guessFamilyFriendly,
   toTitleCase,
   makeEasternDate,

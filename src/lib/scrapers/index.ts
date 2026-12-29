@@ -20,8 +20,9 @@ import { patchScraper } from './patch'
 import { nyackNewsAndViewsScraper } from './nyacknewsandviews'
 import { enabledSources, genericSourceScrapers, makeSourceScraper } from './generic'
 import { takeBatch, withTimeout } from './batching'
-import { notifyScraperComplete, notifyScraperError } from '@/lib/utils/notifications'
+import { notifyScraperComplete } from '@/lib/utils/notifications'
 import { categorizeScrapedEvents } from '@/lib/ai/categorize'
+import { staleEventsWhere } from '@/lib/utils/cleanup'
 
 /**
  * All statically registered scrapers (one file each)
@@ -475,18 +476,16 @@ async function logScraperRun(
 }
 
 /**
- * Clean up old events (past events older than 7 days)
+ * Clean up old events: one-time events that ended more than 7 days ago, and
+ * recurring events whose recurrence ended more than 7 days ago. See
+ * staleEventsWhere() — recurring events must not be judged by startDate, which
+ * is only their first occurrence.
  */
 export async function cleanupOldEvents(): Promise<number> {
-  const sevenDaysAgo = new Date()
-  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7)
+  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
 
   const result = await prisma.event.deleteMany({
-    where: {
-      startDate: {
-        lt: sevenDaysAgo,
-      },
-    },
+    where: staleEventsWhere(sevenDaysAgo),
   })
 
   console.log(`Cleaned up ${result.count} old events`)

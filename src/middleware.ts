@@ -1,4 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { isAdminPassword, isCronBearer, safeEqual } from '@/lib/auth'
+
+/** decodeURIComponent that returns null instead of throwing on a malformed cookie. */
+function safeDecode(value: string): string | null {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return null
+  }
+}
 
 /**
  * Server-side gate for all /api/admin/* routes.
@@ -32,16 +42,13 @@ export function middleware(request: NextRequest) {
   }
 
   const cookiePassword = request.cookies.get('admin_password')?.value
-  const headerPassword = request.headers.get('x-admin-password')
   const authHeader = request.headers.get('authorization')
-  const cronSecret =
-    process.env.CRON_SECRET || process.env.DIGEST_CRON_SECRET || process.env.SCRAPER_API_KEY
 
   const authorized =
-    (cookiePassword !== undefined && decodeURIComponent(cookiePassword) === adminPassword) ||
-    headerPassword === adminPassword ||
-    authHeader === `Bearer ${adminPassword}` ||
-    (Boolean(cronSecret) && authHeader === `Bearer ${cronSecret}`)
+    (cookiePassword !== undefined && isAdminPassword(safeDecode(cookiePassword))) ||
+    isAdminPassword(request.headers.get('x-admin-password')) ||
+    safeEqual(authHeader, `Bearer ${adminPassword}`) ||
+    isCronBearer(authHeader)
 
   if (!authorized) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })

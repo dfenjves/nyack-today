@@ -53,24 +53,38 @@ export async function POST(
       recurrenceEndDate: submission.recurrenceEndDate,
     }
 
-    // Create one Event per showing date; primary date first
+    // Claim the submission and create its events in one transaction. The
+    // conditional updateMany only succeeds while the row is still PENDING, so
+    // two concurrent approvals (e.g. bulk approve plus a single click) can't
+    // both create events: the loser sees count 0 and rolls back.
     const showingDates = [submission.startDate, ...submission.additionalDates]
-    const createdEvents = await Promise.all(
-      showingDates.map((startDate) =>
-        prisma.event.create({ data: { ...sharedEventData, startDate } })
-      )
-    )
-    const event = createdEvents[0]
+    const event = await prisma.$transaction(async (tx) => {
+      const claim = await tx.eventSubmission.updateMany({
+        where: { id, status: 'PENDING' },
+        data: { status: 'APPROVED', reviewedAt: new Date() },
+      })
+      if (claim.count === 0) return null
 
-    // Update submission status — link to first created event
-    await prisma.eventSubmission.update({
-      where: { id },
-      data: {
-        status: 'APPROVED',
-        reviewedAt: new Date(),
-        approvedEventId: event.id,
-      },
+      // Create one Event per showing date; primary date first
+      const created = []
+      for (const startDate of showingDates) {
+        created.push(await tx.event.create({ data: { ...sharedEventData, startDate } }))
+      }
+
+      // Link the submission to its first created event
+      await tx.eventSubmission.update({
+        where: { id },
+        data: { approvedEventId: created[0].id },
+      })
+      return created[0]
     })
+
+    if (!event) {
+      return NextResponse.json(
+        { error: 'Submission has already been reviewed' },
+        { status: 409 }
+      )
+    }
 
     // Send approval email to submitter (graceful degradation)
     try {

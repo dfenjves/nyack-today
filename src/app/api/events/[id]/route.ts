@@ -27,7 +27,6 @@ export async function GET(
     return response
   } catch (error) {
     console.error('Event detail API error:', error)
-    const message = error instanceof Error ? error.message : 'Unknown error'
-    return NextResponse.json({ error: 'Failed to fetch event', message }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to fetch event' }, { status: 500 })
   }
 }

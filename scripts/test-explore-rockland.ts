@@ -16,7 +16,7 @@ async function main() {
       const data = JSON.parse($(script).html() || '')
       console.log(`\n=== JSON-LD Script ${i + 1} ===`)
       console.log(JSON.stringify(data, null, 2).substring(0, 2000))
-    } catch (e) {
+    } catch {
       console.log(`Failed to parse JSON-LD ${i + 1}`)
     }
   })
